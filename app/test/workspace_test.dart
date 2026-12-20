@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_state_controller/state_controller.dart';
@@ -84,5 +85,70 @@ void main() {
     await tester.pumpAndSettle();
     await tester.pump(Duration.zero);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('edit labels, cancel a rename and customize one line', (
+    tester,
+  ) async {
+    final workspace = Workspace(
+      (_) async => const XyReader().parse('@ title "Compare"\n0 1 2'),
+    );
+    await workspace.open(['first.xvg']);
+    final first = workspace.traces.value.first;
+    final second = workspace.traces.value.last.color;
+    Future<void> settle() async {
+      await tester.pumpAndSettle();
+      await tester.pump(Duration.zero);
+    }
+
+    await tester.pumpWidget(
+      StateProvider(
+        controller: () => workspace,
+        view: const MacosApp(home: Viewer()),
+      ),
+    );
+    await settle();
+    for (final item in {
+      'Compare': 'Energy',
+      'X': 'Time',
+      'Y': 'Value',
+      'Y1': 'Total',
+    }.entries) {
+      await tester.tap(find.text(item.key));
+      await settle();
+      await tester.enterText(find.byType(EditableText), item.value);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await settle();
+      expect(find.text(item.value), findsOneWidget);
+    }
+    await tester.tap(find.text('Total'));
+    await settle();
+    await tester.enterText(find.byType(EditableText), 'Discard');
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await settle();
+    expect(first.name, 'Total');
+    await tester.tap(
+      find.byWidgetPredicate(
+        (w) =>
+            w is MacosIconButton && w.semanticLabel == 'Change color of Total',
+      ),
+    );
+    await settle();
+    await tester.enterText(find.byType(EditableText), '3478AB');
+    await settle();
+    await tester.tap(find.text('Apply'));
+    await settle();
+    workspace.toggle(first);
+    await settle();
+    workspace.toggle(first);
+    await settle();
+    expect(first.color, const Color(0xff3478ab));
+    expect(workspace.traces.value.last.color, second);
+    expect(find.text('Total'), findsOneWidget);
+    expect(first.document.caption, 'Compare');
+    workspace.clear();
+    await workspace.open(['new.xvg']);
+    await settle();
+    expect(find.text('Compare'), findsOneWidget);
   });
 }

@@ -142,7 +142,7 @@ class Viewer extends StatelessWidget {
                                   ],
                                 ),
                               )
-                            : ChartView(all),
+                            : ChartView(workspace),
                       ),
                     ],
                   ),

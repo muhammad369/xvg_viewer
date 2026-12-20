@@ -2,6 +2,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:macos_ui/macos_ui.dart';
 
 import 'workspace.dart';
+import 'editors.dart';
 
 class FileSidebar extends StatelessWidget {
   const FileSidebar(this.workspace, this.scrollController, {super.key});
@@ -53,28 +54,44 @@ class FileSidebar extends StatelessWidget {
           ),
           for (final trace in entry.value)
             Padding(
-              padding: const EdgeInsets.fromLTRB(22, 5, 0, 5),
+              key: ObjectKey(trace),
+              padding: const EdgeInsets.fromLTRB(22, 2, 0, 2),
               child: Row(
                 children: [
                   MacosCheckbox(
                     value: trace.visible,
                     onChanged: (_) => workspace.toggle(trace),
                   ),
-                  const SizedBox(width: 8),
-                  Container(
-                    width: 16,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: trace.color,
-                      borderRadius: BorderRadius.circular(2),
+                  const SizedBox(width: 4),
+                  MacosTooltip(
+                    message: 'Change series color',
+                    child: MacosIconButton(
+                      semanticLabel: 'Change color of ${trace.name}',
+                      icon: Container(
+                        width: 18,
+                        height: 9,
+                        decoration: BoxDecoration(
+                          color: trace.color,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      ),
+                      onPressed: () async {
+                        final color = await pickSeriesColor(
+                          context,
+                          trace.color,
+                        );
+                        if (context.mounted && color != null) {
+                          workspace.recolor(trace, color);
+                        }
+                      },
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 4),
                   Expanded(
-                    child: Text(
-                      trace.name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
+                    child: EditableLabel(
+                      text: trace.name,
+                      hint: 'Rename series',
+                      onSave: (text) => workspace.rename(trace, text),
                     ),
                   ),
                 ],

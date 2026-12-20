@@ -2,31 +2,38 @@ import 'package:flutter/widgets.dart';
 import 'package:macos_ui/macos_ui.dart';
 
 import 'chart.dart';
+import 'editors.dart';
 import 'workspace.dart';
 
 class ChartView extends StatelessWidget {
-  const ChartView(this.all, {super.key});
-  final List<Trace> all;
+  const ChartView(this.workspace, {super.key});
+  final Workspace workspace;
   @override
   Widget build(BuildContext context) {
     final ink = MacosTheme.of(context).typography.body.color!;
-    final visible = all.where((t) => t.visible).toList();
+    final visible = workspace.traces.value.where((t) => t.visible).toList();
     if (visible.isEmpty) {
       return const Center(child: Text('Select a series to display'));
     }
-    final doc = all.first.document;
+    Widget label(ChartLabel key, String hint, {bool bold = false}) =>
+        EditableLabel(
+          text: workspace.label(key),
+          hint: hint,
+          bold: bold,
+          onSave: (text) => workspace.editLabel(key, text),
+        );
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
       child: Column(
         children: [
-          Text(
-            doc.caption ?? all.first.fileName,
-            style: const TextStyle(fontWeight: FontWeight.bold),
-          ),
+          label(ChartLabel.caption, 'Edit chart caption', bold: true),
           Expanded(
             child: Row(
               children: [
-                RotatedBox(quarterTurns: 3, child: Text(doc.yLabel ?? 'Y')),
+                RotatedBox(
+                  quarterTurns: 3,
+                  child: label(ChartLabel.y, 'Edit Y axis label'),
+                ),
                 Expanded(
                   child: CustomPaint(
                     painter: LineChart(visible, ink),
@@ -36,7 +43,7 @@ class ChartView extends StatelessWidget {
               ],
             ),
           ),
-          Text(doc.xLabel ?? 'X'),
+          label(ChartLabel.x, 'Edit X axis label'),
         ],
       ),
     );

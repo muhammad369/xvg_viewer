@@ -16,13 +16,16 @@ class Trace {
   final String path;
   final XvgDocument document;
   final int index;
-  final Color color;
+  Color color;
+  String? _alias;
   bool visible = true;
   Trace(this.path, this.document, this.index, this.color);
   XvgSeries get series => document.series[index];
   String get fileName => File(path).uri.pathSegments.last;
-  String get name => series.legend ?? 'Y${index + 1}';
+  String get name => _alias ?? series.legend ?? 'Y${index + 1}';
 }
+
+enum ChartLabel { caption, x, y }
 
 class Workspace extends StateController {
   final LoadDocument load;
@@ -74,6 +77,35 @@ class Workspace extends StateController {
     if (!_closed) notice.value = issues.join('\n');
   }
 
+  final _labels = <ChartLabel, String>{};
+
+  String label(ChartLabel key) {
+    final first = traces.value.first;
+    return _labels[key] ??
+        switch (key) {
+          ChartLabel.caption => first.document.caption ?? first.fileName,
+          ChartLabel.x => first.document.xLabel ?? 'X',
+          ChartLabel.y => first.document.yLabel ?? 'Y',
+        };
+  }
+
+  void editLabel(ChartLabel key, String text) {
+    if (text.trim().isEmpty) return;
+    _labels[key] = text.trim();
+    traces.value = [...traces.value];
+  }
+
+  void rename(Trace trace, String text) {
+    if (text.trim().isEmpty) return;
+    trace._alias = text.trim();
+    traces.value = [...traces.value];
+  }
+
+  void recolor(Trace trace, Color color) {
+    trace.color = color;
+    traces.value = [...traces.value];
+  }
+
   void toggle(Trace trace) {
     trace.visible = !trace.visible;
     traces.value = [...traces.value];
@@ -87,13 +119,18 @@ class Workspace extends StateController {
   }
 
   void clear() {
+    _labels.clear();
     traces.value = [];
     notice.value = '';
     _nextColor = 0;
   }
 
-  void remove(String path) =>
-      traces.value = traces.value.where((t) => t.path != path).toList();
+  void remove(String path) {
+    final remaining = traces.value.where((t) => t.path != path).toList();
+    if (remaining.isEmpty) return clear();
+    traces.value = remaining;
+  }
+
   @override
   void onInit(BuildContext context) {}
   @override

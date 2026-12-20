@@ -3,11 +3,22 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_state_controller/state_controller.dart';
 import 'package:macos_ui/macos_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:xvg_viewer/appearance.dart';
 import 'package:xvg_viewer/main.dart';
 import 'package:xvg_viewer/workspace.dart';
 import 'package:xvg_viewer/xvg/reader.dart';
 
+Future<Widget> app(Workspace workspace) async {
+  final appearance = await Appearance.load();
+  return StateProvider(
+    controller: () => workspace,
+    view: StateProvider(controller: () => appearance, view: const ViewerApp()),
+  );
+}
+
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
   test('mixed batches preserve valid traces and skip duplicates', () async {
     final workspace = Workspace(
       (path) async =>
@@ -25,12 +36,7 @@ void main() {
       (_) async => const XyReader().parse('@ title "Trace"\n0 1\n1 2'),
     );
     await workspace.open(['a.xvg']);
-    await tester.pumpWidget(
-      StateProvider(
-        controller: () => workspace,
-        view: const MacosApp(home: Viewer()),
-      ),
-    );
+    await tester.pumpWidget(await app(workspace));
     await tester.pumpAndSettle();
     await tester.pump(Duration.zero);
     expect(find.text('Trace'), findsOneWidget);
@@ -51,12 +57,7 @@ void main() {
       (_) async => const XyReader().parse('@ title "Compare"\n0 1 2'),
     );
     await workspace.open(['first.xvg', 'second.xvg']);
-    await tester.pumpWidget(
-      StateProvider(
-        controller: () => workspace,
-        view: const MacosApp(home: Viewer()),
-      ),
-    );
+    await tester.pumpWidget(await app(workspace));
     await tester.pumpAndSettle();
     await tester.pump(Duration.zero);
     expect(find.text('first.xvg'), findsOneWidget);
@@ -112,12 +113,7 @@ void main() {
       await tester.pump(Duration.zero);
     }
 
-    await tester.pumpWidget(
-      StateProvider(
-        controller: () => workspace,
-        view: const MacosApp(home: Viewer()),
-      ),
-    );
+    await tester.pumpWidget(await app(workspace));
     await settle();
     for (final item in {
       'Compare': 'Energy',
@@ -161,5 +157,57 @@ void main() {
     await workspace.open(['new.xvg']);
     await settle();
     expect(find.text('Compare'), findsOneWidget);
+  });
+
+  testWidgets('theme menu persists overrides and follows system changes', (
+    tester,
+  ) async {
+    final platform = tester.binding.platformDispatcher;
+    platform.platformBrightnessTestValue = Brightness.light;
+    addTearDown(platform.clearPlatformBrightnessTestValue);
+    Future<void> settle() async {
+      await tester.pumpAndSettle();
+      await tester.pump(Duration.zero);
+    }
+
+    Future<void> launch() async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await settle();
+      await tester.pumpWidget(await app(Workspace(readLocalDocument)));
+      await settle();
+    }
+
+    Brightness brightness() =>
+        MacosTheme.of(tester.element(find.text('Drop .xvg files here')))
+            .brightness;
+    Future<void> choose(IconData icon, String label) async {
+      await tester.tap(
+        find.byWidgetPredicate(
+          (w) => w is MacosPulldownButton && w.icon == icon,
+        ),
+      );
+      await settle();
+      await tester.tap(find.text(label));
+      await settle();
+    }
+
+    await launch();
+    expect(brightness(), Brightness.light);
+    await choose(CupertinoIcons.circle_lefthalf_fill, 'Dark');
+    expect(brightness(), Brightness.dark);
+    await launch();
+    expect(brightness(), Brightness.dark);
+    platform.platformBrightnessTestValue = Brightness.dark;
+    await choose(CupertinoIcons.moon, 'Light');
+    expect(brightness(), Brightness.light);
+    await launch();
+    expect(brightness(), Brightness.light);
+    await choose(CupertinoIcons.sun_max, 'System');
+    expect(brightness(), Brightness.dark);
+    await launch();
+    expect(brightness(), Brightness.dark);
+    platform.platformBrightnessTestValue = Brightness.light;
+    await settle();
+    expect(brightness(), Brightness.light);
   });
 }

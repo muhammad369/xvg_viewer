@@ -5,6 +5,8 @@
 #include <flutter/flutter_view_controller.h>
 
 #include <memory>
+#include <flutter/method_channel.h>
+#include <flutter/standard_method_codec.h>
 
 #include "win32_window.h"
 
@@ -23,6 +25,11 @@ class FlutterWindow : public Win32Window {
                          LPARAM const lparam) noexcept override;
 
  private:
+  void FlushFiles();
+  bool ready_ = false;
+  flutter::EncodableList pending_;
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> files_;
+
   // The project to run.
   flutter::DartProject project_;
 

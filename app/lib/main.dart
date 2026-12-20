@@ -9,6 +9,7 @@ import 'package:macos_ui/macos_ui.dart';
 import 'appearance.dart';
 import 'chart_view.dart';
 import 'chart_export.dart';
+import 'file_activation.dart';
 import 'file_sidebar.dart';
 import 'workspace.dart';
 
@@ -16,11 +17,11 @@ Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   if (Platform.isMacOS) await const MacosWindowUtilsConfig().apply();
   final appearance = await Appearance.load();
+  final workspace = Workspace(readLocalDocument);
+  await FileActivation(workspace.open).start(args);
   runApp(
     StateProvider(
-      controller: () =>
-          Workspace(readLocalDocument)
-            ..open(args.where((p) => p.toLowerCase().endsWith('.xvg'))),
+      controller: () => workspace,
       view: StateProvider(
         controller: () => appearance,
         view: const ViewerApp(),

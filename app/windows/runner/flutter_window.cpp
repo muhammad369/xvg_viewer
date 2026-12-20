@@ -24,6 +24,18 @@ bool FlutterWindow::OnCreate() {
   if (!flutter_controller_->engine() || !flutter_controller_->view()) {
     return false;
   }
+  files_ = std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+      flutter_controller_->engine()->messenger(), "xvg_viewer/files",
+      &flutter::StandardMethodCodec::GetInstance());
+  files_->SetMethodCallHandler([this](const auto& call, auto result) {
+    if (call.method_name() != "ready") {
+      result->NotImplemented();
+      return;
+    }
+    ready_ = true;
+    FlushFiles();
+    result->Success();
+  });
   RegisterPlugins(flutter_controller_->engine());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
@@ -39,7 +51,16 @@ bool FlutterWindow::OnCreate() {
   return true;
 }
 
+void FlutterWindow::FlushFiles() {
+  if (!ready_ || pending_.empty()) return;
+  files_->InvokeMethod("open",
+      std::make_unique<flutter::EncodableValue>(std::move(pending_)));
+  pending_.clear();
+}
+
 void FlutterWindow::OnDestroy() {
+  ready_ = false;
+  files_.reset();
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
@@ -62,6 +83,19 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   }
 
   switch (message) {
+    case WM_COPYDATA: {
+      const auto* data = reinterpret_cast<const COPYDATASTRUCT*>(lparam);
+      if (!data || data->dwData != kOpenXvg || !data->lpData ||
+          data->cbData < 4 || data->cbData > 131072 || !files_) return FALSE;
+      const std::string path(static_cast<const char*>(data->lpData), data->cbData);
+      if (path.find('\0') != std::string::npos ||
+          _stricmp(path.c_str() + path.size() - 4, ".xvg") != 0 ||
+          !MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path.data(),
+                               static_cast<int>(path.size()), nullptr, 0)) return FALSE;
+      pending_.emplace_back(path);
+      FlushFiles();
+      return TRUE;
+    }
     case WM_FONTCHANGE:
       flutter_controller_->engine()->ReloadSystemFonts();
       break;

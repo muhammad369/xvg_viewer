@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=XVG Viewer
+Comment=View and compare XVG simulation plots
+Exec=xvg_viewer %F
+Icon=org.xvgviewer.Viewer
+Terminal=false
+Categories=Science;DataVisualization;
+MimeType=application/x-xvg;

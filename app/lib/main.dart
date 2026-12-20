@@ -7,6 +7,7 @@ import 'package:flutter_state_controller/state_controller.dart';
 import 'package:macos_ui/macos_ui.dart';
 
 import 'chart_view.dart';
+import 'chart_export.dart';
 import 'file_sidebar.dart';
 import 'workspace.dart';
 
@@ -23,8 +24,50 @@ Future<void> main(List<String> args) async {
   );
 }
 
-class Viewer extends StatelessWidget {
+class Viewer extends StatefulWidget {
   const Viewer({super.key});
+  @override
+  State<Viewer> createState() => _ViewerState();
+}
+
+class _ViewerState extends State<Viewer> {
+  final chartKey = GlobalKey();
+
+  Future<void> exportChart(Workspace workspace, ChartFormat format) async {
+    final chart = chartKey.currentContext;
+    if (chart == null || !workspace.traces.value.any((t) => t.visible)) return;
+    final theme = MacosTheme.of(chart);
+    final snapshot = ChartExport(
+      workspace,
+      chart.size!,
+      theme.typography.body.color!,
+      theme.canvasColor,
+    );
+    final ext = format.name;
+    try {
+      final target = await getSaveLocation(
+        suggestedName: 'chart.$ext',
+        confirmButtonText: 'Export',
+        acceptedTypeGroups: [
+          XTypeGroup(label: ext.toUpperCase(), extensions: [ext]),
+        ],
+      );
+      if (target == null) return;
+      final exact = target.path.toLowerCase().endsWith('.$ext');
+      final file = File(exact ? target.path : '${target.path}.$ext');
+      final bytes = await snapshot.encode(format);
+      // Only the path chosen in the native dialog has been checked for overwrite.
+      if (!exact) await file.create(exclusive: true);
+      await file.writeAsBytes(bytes, flush: true);
+      if (mounted) workspace.notice.value = '';
+    } catch (error) {
+      if (mounted) {
+        workspace.notice.value =
+            'Could not export ${ext.toUpperCase()}: $error';
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final workspace = context.get<Workspace>();
@@ -88,6 +131,27 @@ class Viewer extends StatelessWidget {
                         ? null
                         : () => workspace.setAllVisible(show),
                   ),
+                  if (all.any((t) => t.visible))
+                    ToolBarPullDownButton(
+                      label: 'Export',
+                      tooltipMessage: 'Export Chart',
+                      icon: CupertinoIcons.square_arrow_up,
+                      items: [
+                        for (final format in ChartFormat.values)
+                          MacosPulldownMenuItem(
+                            label: 'Export ${format.name.toUpperCase()}…',
+                            title: Text('Export ${format.name.toUpperCase()}…'),
+                            onTap: () => exportChart(workspace, format),
+                          ),
+                      ],
+                    )
+                  else
+                    const ToolBarIconButton(
+                      label: 'Export',
+                      tooltipMessage: 'Export Chart',
+                      icon: MacosIcon(CupertinoIcons.square_arrow_up),
+                      showLabel: false,
+                    ),
                   const ToolBarSpacer(),
                   ToolBarIconButton(
                     label: 'Clear All',
@@ -142,7 +206,7 @@ class Viewer extends StatelessWidget {
                                   ],
                                 ),
                               )
-                            : ChartView(workspace),
+                            : ChartView(workspace, key: chartKey),
                       ),
                     ],
                   ),

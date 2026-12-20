@@ -73,7 +73,18 @@ void main() {
       await tester.pump(Duration.zero);
     }
 
+    final exportButton = find.byWidgetPredicate(
+      (w) =>
+          w is MacosPulldownButton && w.icon == CupertinoIcons.square_arrow_up,
+    );
+    await tester.tap(exportButton);
+    await tester.pumpAndSettle();
+    expect(find.text('Export PNG…'), findsOneWidget);
+    expect(find.text('Export SVG…'), findsOneWidget);
+    await tester.tapAt(const Offset(40, 380));
+    await tester.pumpAndSettle();
     await tapIcon(CupertinoIcons.eye_slash);
+    expect(exportButton, findsNothing);
     expect(find.text('Select a series to display'), findsOneWidget);
     await tapIcon(CupertinoIcons.eye);
     await tapIcon(CupertinoIcons.xmark);

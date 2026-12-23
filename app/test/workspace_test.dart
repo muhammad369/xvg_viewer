@@ -1,3 +1,7 @@
+import 'dart:ui' show PointerDeviceKind;
+
+import 'package:xvg_viewer/hover_plot.dart';
+import 'package:xvg_viewer/chart.dart' show plotAreas;
 import 'package:flutter/services.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,6 +24,39 @@ Future<Widget> app(Workspace workspace) async {
 }
 
 void main() {
+  testWidgets('hover interpolates visible curves only in the main plot', (
+    tester,
+  ) async {
+    final workspace = Workspace(
+      (_) async =>
+          const XyReader().parse('@ xaxis label "Time(ns)"\n0 2 4\n10 6 8'),
+    );
+    await workspace.open(['a.xvg']);
+    await tester.pumpWidget(await app(workspace));
+    await tester.pumpAndSettle();
+    final bounds = tester.getRect(find.byType(HoverPlot));
+    final areas = plotAreas(bounds);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(areas.main.center);
+    await tester.pump();
+    expect(find.text('X(Time(ns)) = 5'), findsOneWidget);
+    final tooltip = tester.getRect(find.byKey(const ValueKey('chart-tooltip')));
+    expect(tooltip.bottomLeft, areas.main.center + const Offset(10, -8));
+    expect(find.text('Y = 4'), findsOneWidget);
+    expect(find.text('Y = 6'), findsOneWidget);
+    await mouse.moveTo(areas.distribution.center);
+    await tester.pump();
+    expect(find.text('X(Time(ns)) = 5'), findsNothing);
+    await mouse.moveTo(areas.main.topLeft + const Offset(1, 1));
+    await tester.pump();
+    expect(find.textContaining('X(Time(ns)) = '), findsOneWidget);
+    await mouse.moveTo(Offset.zero);
+    await tester.pump();
+    expect(find.textContaining('X(Time(ns)) = '), findsNothing);
+  });
+
   setUp(() => SharedPreferences.setMockInitialValues({}));
   test('mixed batches preserve valid traces and skip duplicates', () async {
     final workspace = Workspace(

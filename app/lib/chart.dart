@@ -7,6 +7,15 @@ import 'workspace.dart';
 
 /// Freeze presentation settings while reusing the immutable numeric columns.
 class PlotLine {
+  late final int order = _order();
+  int _order() {
+    final ascending = x.first <= x.last;
+    for (var i = 1; i < x.length; i++) {
+      if (ascending ? x[i] < x[i - 1] : x[i] > x[i - 1]) return 0;
+    }
+    return ascending ? 1 : -1;
+  }
+
   final List<double> x, y;
   final String name, fileName;
   final Color color;
@@ -19,6 +28,7 @@ class PlotLine {
 }
 
 class LineChart extends CustomPainter {
+  late final PlotRange range = plotRange(lines);
   final List<PlotLine> lines;
   final Color ink;
   final bool showDistribution;
@@ -30,6 +40,7 @@ class LineChart extends CustomPainter {
     Offset.zero & size,
     lines,
     ink,
+    range: range,
     showDistribution: showDistribution,
   );
   @override
@@ -168,17 +179,8 @@ Iterable<Offset> _curve(
   yield point(high);
 }
 
-void drawPlot(
-  ChartSurface surface,
-  Rect bounds,
-  List<PlotLine> lines,
-  Color ink, {
-  bool showDistribution = true,
-}) {
-  if (bounds.width < 130 || bounds.height < 90 || lines.isEmpty) return;
-  final areas = plotAreas(bounds, showDistribution: showDistribution);
-  final area = areas.main;
-  final side = areas.distribution;
+typedef PlotRange = ({double left, double right, double bottom, double top});
+PlotRange plotRange(List<PlotLine> lines) {
   var left = double.infinity,
       right = double.negativeInfinity,
       bottom = double.infinity,
@@ -201,6 +203,22 @@ void drawPlot(
     bottom -= .5;
     top += .5;
   }
+  return (left: left, right: right, bottom: bottom, top: top);
+}
+
+void drawPlot(
+  ChartSurface surface,
+  Rect bounds,
+  List<PlotLine> lines,
+  Color ink, {
+  PlotRange? range,
+  bool showDistribution = true,
+}) {
+  if (bounds.width < 130 || bounds.height < 90 || lines.isEmpty) return;
+  final areas = plotAreas(bounds, showDistribution: showDistribution);
+  final area = areas.main;
+  final side = areas.distribution;
+  final (:left, :right, :bottom, :top) = range ?? plotRange(lines);
   final grid = ink.withValues(alpha: .18);
   for (var i = 0; i <= 4; i++) {
     final f = i / 4;

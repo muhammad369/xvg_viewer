@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:macos_ui/macos_ui.dart';
 
 import 'chart.dart';
+import 'hover_plot.dart';
 import 'editors.dart';
 import 'workspace.dart';
 
@@ -50,13 +51,13 @@ class ChartView extends StatelessWidget {
                       return Column(
                         children: [
                           Expanded(
-                            child: CustomPaint(
+                            child: HoverPlot(
+                              xLabel: workspace.label(ChartLabel.x),
                               painter: LineChart(
                                 visible,
                                 ink,
                                 showDistribution: showDistribution,
                               ),
-                              size: Size.infinite,
                             ),
                           ),
                           Row(

@@ -6,8 +6,9 @@ import 'editors.dart';
 import 'workspace.dart';
 
 class ChartView extends StatelessWidget {
-  const ChartView(this.workspace, {super.key});
+  const ChartView(this.workspace, {super.key, this.showDistribution = true});
   final Workspace workspace;
+  final bool showDistribution;
   @override
   Widget build(BuildContext context) {
     final ink = MacosTheme.of(context).typography.body.color!;
@@ -37,15 +38,61 @@ class ChartView extends StatelessWidget {
                   child: label(ChartLabel.y, 'Edit Y axis label'),
                 ),
                 Expanded(
-                  child: CustomPaint(
-                    painter: LineChart(visible, ink),
-                    size: Size.infinite,
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      if (constraints.maxWidth < 160) {
+                        return const Center(child: Text("Widen the chart"));
+                      }
+                      final areas = plotAreas(
+                        Offset.zero & constraints.biggest,
+                        showDistribution: showDistribution,
+                      );
+                      return Column(
+                        children: [
+                          Expanded(
+                            child: CustomPaint(
+                              painter: LineChart(
+                                visible,
+                                ink,
+                                showDistribution: showDistribution,
+                              ),
+                              size: Size.infinite,
+                            ),
+                          ),
+                          Row(
+                            children: [
+                              SizedBox(width: areas.main.left),
+                              Expanded(
+                                child: Center(
+                                  child: label(
+                                    ChartLabel.x,
+                                    'Edit X axis label',
+                                  ),
+                                ),
+                              ),
+                              SizedBox(
+                                width:
+                                    areas.distribution.left - areas.main.right,
+                              ),
+                              if (showDistribution)
+                                SizedBox(
+                                  width: areas.distribution.width,
+                                  child: const FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text('Probability density'),
+                                  ),
+                                ),
+                              const SizedBox(width: 20),
+                            ],
+                          ),
+                        ],
+                      );
+                    },
                   ),
                 ),
               ],
             ),
           ),
-          label(ChartLabel.x, 'Edit X axis label'),
         ],
       ),
     );

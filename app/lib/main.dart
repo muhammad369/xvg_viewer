@@ -54,6 +54,7 @@ class Viewer extends StatefulWidget {
 
 class _ViewerState extends State<Viewer> {
   final chartKey = GlobalKey();
+  bool showDistribution = true;
 
   Future<void> exportChart(Workspace workspace, ChartFormat format) async {
     final chart = chartKey.currentContext;
@@ -64,6 +65,7 @@ class _ViewerState extends State<Viewer> {
       chart.size!,
       theme.typography.body.color!,
       theme.canvasColor,
+      showDistribution: showDistribution,
     );
     final ext = format.name;
     try {
@@ -156,6 +158,22 @@ class _ViewerState extends State<Viewer> {
                           ? null
                           : () => workspace.setAllVisible(show),
                     ),
+                    ToolBarIconButton(
+                      label: showDistribution
+                          ? 'Hide Distribution'
+                          : 'Show Distribution',
+                      tooltipMessage: showDistribution
+                          ? 'Hide Gaussian distribution'
+                          : 'Show Gaussian distribution',
+                      icon: MacosIcon(
+                        showDistribution
+                            ? CupertinoIcons.sidebar_right
+                            : CupertinoIcons.waveform_path,
+                      ),
+                      showLabel: false,
+                      onPressed: () =>
+                          setState(() => showDistribution = !showDistribution),
+                    ),
                     if (all.any((t) => t.visible))
                       ToolBarPullDownButton(
                         label: 'Export',
@@ -239,7 +257,11 @@ class _ViewerState extends State<Viewer> {
                                     ],
                                   ),
                                 )
-                              : ChartView(workspace, key: chartKey),
+                              : ChartView(
+                                  workspace,
+                                  key: chartKey,
+                                  showDistribution: showDistribution,
+                                ),
                         ),
                       ],
                     ),

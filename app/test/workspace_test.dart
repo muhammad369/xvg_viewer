@@ -78,6 +78,10 @@ void main() {
       await tester.pump(Duration.zero);
     }
 
+    await tapIcon(CupertinoIcons.sidebar_right);
+    expect(find.text('Probability density'), findsNothing);
+    await tapIcon(CupertinoIcons.waveform_path);
+    expect(find.text('Probability density'), findsOneWidget);
     final exportButton = find.byWidgetPredicate(
       (w) =>
           w is MacosPulldownButton && w.icon == CupertinoIcons.square_arrow_up,

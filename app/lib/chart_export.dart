@@ -15,11 +15,17 @@ class ChartExport {
   final Color ink, background;
   final String caption, xLabel, yLabel;
   final Size viewport;
-  ChartExport(Workspace workspace, this.viewport, this.ink, this.background)
-    : lines = workspace.visibleTraces.map(PlotLine.new).toList(),
-      caption = workspace.label(ChartLabel.caption),
-      xLabel = workspace.label(ChartLabel.x),
-      yLabel = workspace.label(ChartLabel.y);
+  final bool showDistribution;
+  ChartExport(
+    Workspace workspace,
+    this.viewport,
+    this.ink,
+    this.background, {
+    this.showDistribution = true,
+  }) : lines = workspace.visibleTraces.map(PlotLine.new).toList(),
+       caption = workspace.label(ChartLabel.caption),
+       xLabel = workspace.label(ChartLabel.x),
+       yLabel = workspace.label(ChartLabel.y);
 
   Future<Uint8List> encode(ChartFormat format) async {
     if (lines.isEmpty || viewport.isEmpty) throw StateError('No visible chart');
@@ -40,7 +46,7 @@ class ChartExport {
               480.0,
               columnWidth + 32,
               _measure(caption, 17, bold: true) + 40,
-              _measure(xLabel, 14) + 110,
+              (_measure(xLabel, 14) + 140) / .81,
             ].reduce(math.max) /
             viewport.width,
         math.max(340.0, _measure(yLabel, 14) + 180) / viewport.height,
@@ -55,14 +61,23 @@ class ChartExport {
     final width = size.width, height = size.height;
     final plot = Rect.fromLTRB(30, 44, width - 12, height - 60 - rows * 24);
     void draw(ChartSurface surface) {
-      drawPlot(surface, plot, lines, ink);
+      final areas = plotAreas(plot, showDistribution: showDistribution);
+      drawPlot(surface, plot, lines, ink, showDistribution: showDistribution);
       surface.text(caption, Offset(width / 2, 23), ink, 17, bold: true);
       surface.text(
         xLabel,
-        Offset(plot.center.dx + 21, plot.bottom + 10),
+        Offset(areas.main.center.dx, plot.bottom + 10),
         ink,
         14,
       );
+      if (showDistribution) {
+        surface.text(
+          'Probability density',
+          Offset(areas.distribution.center.dx, plot.bottom + 10),
+          ink,
+          math.min(13.0, areas.distribution.width / 9),
+        );
+      }
       surface.text(
         yLabel,
         Offset(19, plot.center.dy - 10),

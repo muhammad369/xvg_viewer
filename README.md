@@ -6,6 +6,8 @@ Open or drag files into the window. XVG Viewer groups files by X-axis quantity a
 
 The chart lists distinct captions and Y-axis labels from visible files, separated by commas. Use the sidebar to change series colors or names. Click the chart title or axis labels to edit them, then export the visible chart as **PNG** or **SVG**. Your source files stay unchanged.
 
+The right plot fits a Gaussian probability density to each visible series using its mean and population standard deviation. A constant series appears as a horizontal line. Use the header button to show or hide the distribution in the viewer and in exports.
+
 The app remembers your choice of light, dark, or system appearance.
 
 ## Screenshots

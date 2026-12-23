@@ -33,6 +33,23 @@ void main() {
     workspace.recolor(lines.first, const ui.Color(0xff0000ff));
   });
   tearDown(() => workspace.onClose());
+  test('hidden distribution is omitted from export', () async {
+    final chart = ChartExport(
+      workspace,
+      export.viewport,
+      export.ink,
+      export.background,
+      showDistribution: false,
+    );
+    final svg = utf8.decode(await chart.encode(ChartFormat.svg));
+    expect(svg, isNot(contains('Probability density')));
+    expect(
+      XmlDocument.parse(svg)
+          .findAllElements('path')
+          .where((p) => p.getAttribute('stroke-width') == '1.5'),
+      hasLength(2),
+    );
+  });
   test(
     'SVG snapshot preserves edited labels, vector paths and visible colors',
     () async {
@@ -46,8 +63,12 @@ void main() {
       final paths = svg
           .findAllElements('path')
           .where((p) => p.getAttribute('stroke-width') == '1.5');
-      expect(paths.single.getAttribute('stroke'), '#ff0000');
-      expect(paths.single.getAttribute('d'), contains(' L'));
+      expect(labels, containsAll(['Probability density', '0.399']));
+      expect(paths, hasLength(2));
+      for (final path in paths) {
+        expect(path.getAttribute('stroke'), '#ff0000');
+        expect(path.getAttribute('d'), contains(' L'));
+      }
     },
   );
   test(

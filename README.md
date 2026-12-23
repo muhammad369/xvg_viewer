@@ -2,7 +2,9 @@
 
 XVG Viewer is a desktop app for macOS, Windows, and Linux that plots `.xvg` data from simulation tools such as GROMACS.
 
-Open or drag one or more files into the window to compare their series on a single chart. Use the sidebar to show or hide individual series, change their colors, or rename them. Click the chart title or axis labels to edit them, then export the visible chart as **PNG** or **SVG**. Your source files stay unchanged.
+Open or drag files into the window. XVG Viewer groups files by X-axis quantity and unit, so `Time (ns)` and `Time (ps)` appear in separate groups. Select a group with its radio button, then use the checkboxes to compare any combination of series within it.
+
+The chart lists distinct captions and Y-axis labels from visible files, separated by commas. Use the sidebar to change series colors or names. Click the chart title or axis labels to edit them, then export the visible chart as **PNG** or **SVG**. Your source files stay unchanged.
 
 The app remembers your choice of light, dark, or system appearance.
 

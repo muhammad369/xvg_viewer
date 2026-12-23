@@ -5,6 +5,8 @@ import 'package:flutter_state_controller/state_controller.dart';
 import 'package:macos_ui/macos_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:xvg_viewer/appearance.dart';
+import 'package:xvg_viewer/axis.dart';
+import 'package:xvg_viewer/chart_export.dart';
 import 'package:xvg_viewer/main.dart';
 import 'package:xvg_viewer/workspace.dart';
 import 'package:xvg_viewer/xvg/reader.dart';
@@ -40,11 +42,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.pump(Duration.zero);
     expect(find.text('Trace'), findsOneWidget);
-    await tester.tap(find.byType(MacosCheckbox));
+    await tester.tap(find.byType(MacosCheckbox).last);
     await tester.pumpAndSettle();
     await tester.pump(Duration.zero);
     expect(find.text('Select a series to display'), findsOneWidget);
-    await tester.tap(find.byType(MacosCheckbox));
+    await tester.tap(find.byType(MacosCheckbox).last);
     await tester.pumpAndSettle();
     await tester.pump(Duration.zero);
     expect(find.text('Trace'), findsOneWidget);
@@ -54,14 +56,16 @@ void main() {
     tester,
   ) async {
     final workspace = Workspace(
-      (_) async => const XyReader().parse('@ title "Compare"\n0 1 2'),
+      (_) async => const XyReader().parse(
+        '@ title "Compare"\n@ xaxis label "Time (ns)"\n0 1 2',
+      ),
     );
     await workspace.open(['first.xvg', 'second.xvg']);
     await tester.pumpWidget(await app(workspace));
     await tester.pumpAndSettle();
     await tester.pump(Duration.zero);
     expect(find.text('first.xvg'), findsOneWidget);
-    expect(find.byType(MacosCheckbox), findsNWidgets(4));
+    expect(find.byType(MacosCheckbox), findsNWidgets(6));
     expect(
       tester.getCenter(find.text('first.xvg')).dx,
       lessThan(tester.getCenter(find.text('Compare')).dx),
@@ -89,7 +93,7 @@ void main() {
     expect(find.text('Select a series to display'), findsOneWidget);
     await tapIcon(CupertinoIcons.eye);
     await tapIcon(CupertinoIcons.xmark);
-    expect(find.byType(MacosCheckbox), findsNWidgets(2));
+    expect(find.byType(MacosCheckbox), findsNWidgets(3));
     await tapIcon(CupertinoIcons.trash);
     expect(find.text('Drop .xvg files here'), findsOneWidget);
     await tester.binding.setSurfaceSize(const Size(480, 420));
@@ -210,4 +214,110 @@ void main() {
     await settle();
     expect(brightness(), Brightness.light);
   });
+
+  test('axis compatibility requires matching type and unit', () {
+    expect(axisKey(' Time (ns)', 'a'), axisKey('time [ns]', 'b'));
+    expect(axisKey('Time (ns)', 'a'), isNot(axisKey('Time (ps)', 'b')));
+    expect(axisKey('Time (ms)', 'a'), isNot(axisKey('Time (Ms)', 'b')));
+    expect(axisKey('Time (ns)', 'a'), isNot(axisKey('Lag (ns)', 'b')));
+    expect(axisKey(null, 'a'), isNot(axisKey(null, 'b')));
+  });
+
+  testWidgets(
+    'one selected axis group controls labels, checked series and export',
+    (tester) async {
+      final workspace = Workspace((path) async {
+        final axis = path == 'C.xvg' ? 'Time (ps)' : 'Time (ns)';
+        final name = path[0];
+        return const XyReader().parse(
+          '@ title "$name"\n@ xaxis label "$axis"\n@ yaxis label "Y$name"\n0 1 2',
+        );
+      });
+      await workspace.open(['A.xvg', 'C.xvg', 'B.xvg']);
+      Future<void> settle() async {
+        await tester.pumpAndSettle();
+        await tester.pump(Duration.zero);
+      }
+
+      await tester.pumpWidget(await app(workspace));
+      await settle();
+      final radios = find.byType(MacosRadioButton<AxisKey>);
+      expect(radios, findsNWidgets(2));
+      expect(find.byType(MacosCheckbox), findsNWidgets(9));
+      expect(find.text('A, B'), findsOneWidget);
+      expect(find.text('YA, YB'), findsOneWidget);
+      double opacity(String file) => tester
+          .widget<Opacity>(
+            find
+                .descendant(
+                  of: find.byKey(ValueKey(file)),
+                  matching: find.byType(Opacity),
+                )
+                .first,
+          )
+          .opacity;
+      final fileBox = find.byKey(const ValueKey('file:A.xvg'));
+      final firstSeries = find.byKey(ObjectKey(workspace.traces.value.first));
+      final fileLeft = tester.getTopLeft(fileBox).dx;
+      expect(fileLeft, greaterThan(tester.getTopLeft(radios.first).dx));
+      expect(
+        tester
+            .getTopLeft(
+              find.descendant(
+                of: firstSeries,
+                matching: find.byType(MacosCheckbox),
+              ),
+            )
+            .dx,
+        greaterThan(fileLeft),
+      );
+      expect(opacity('A.xvg'), 1);
+      expect(opacity('C.xvg'), lessThan(1));
+      expect(tester.widget<MacosCheckbox>(fileBox).value, true);
+      await tester.tap(
+        find.descendant(of: firstSeries, matching: find.byType(MacosCheckbox)),
+      );
+      await settle();
+      expect(find.text('A, B'), findsOneWidget);
+      expect(tester.widget<MacosCheckbox>(fileBox).isMixed, isTrue);
+      await tester.tap(fileBox);
+      await settle();
+      expect(workspace.visibleTraces, hasLength(4));
+      expect(tester.widget<MacosCheckbox>(fileBox).value, true);
+      await tester.tap(fileBox);
+      await settle();
+      expect(tester.widget<MacosCheckbox>(fileBox).value, false);
+      expect(find.text('YB'), findsOneWidget);
+      expect(opacity('A.xvg'), 1);
+      expect(opacity('B.xvg'), 1);
+      await tester.tap(radios.last);
+      await settle();
+      expect(find.text('C'), findsOneWidget);
+      expect(opacity('B.xvg'), lessThan(1));
+      expect(opacity('C.xvg'), 1);
+      workspace.editLabel(ChartLabel.caption, 'Custom C');
+      final snapshot = ChartExport(
+        workspace,
+        const Size(600, 400),
+        const Color(0xff222222),
+        const Color(0xffffffff),
+      );
+      expect(snapshot.lines, hasLength(2));
+      expect(snapshot.xLabel, 'Time (ps)');
+      expect(snapshot.caption, 'Custom C');
+      workspace.setAllVisible(false);
+      await settle();
+      expect(workspace.visibleTraces, isEmpty);
+      await tester.tap(radios.first);
+      await settle();
+      expect(find.text('B'), findsOneWidget);
+      expect(workspace.visibleTraces, hasLength(2));
+      workspace.remove('A.xvg');
+      workspace.remove('B.xvg');
+      workspace.setAllVisible(true);
+      await settle();
+      expect(find.text('Custom C'), findsOneWidget);
+      expect(radios, findsOneWidget);
+    },
+  );
 }

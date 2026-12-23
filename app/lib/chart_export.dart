@@ -16,10 +16,7 @@ class ChartExport {
   final String caption, xLabel, yLabel;
   final Size viewport;
   ChartExport(Workspace workspace, this.viewport, this.ink, this.background)
-    : lines = workspace.traces.value
-          .where((t) => t.visible)
-          .map(PlotLine.new)
-          .toList(),
+    : lines = workspace.visibleTraces.map(PlotLine.new).toList(),
       caption = workspace.label(ChartLabel.caption),
       xLabel = workspace.label(ChartLabel.x),
       yLabel = workspace.label(ChartLabel.y);

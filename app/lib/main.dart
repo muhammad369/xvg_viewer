@@ -57,7 +57,7 @@ class _ViewerState extends State<Viewer> {
 
   Future<void> exportChart(Workspace workspace, ChartFormat format) async {
     final chart = chartKey.currentContext;
-    if (chart == null || !workspace.traces.value.any((t) => t.visible)) return;
+    if (chart == null || workspace.visibleTraces.isEmpty) return;
     final theme = MacosTheme.of(chart);
     final snapshot = ChartExport(
       workspace,
@@ -119,7 +119,7 @@ class _ViewerState extends State<Viewer> {
           builder: (context) => Obx(
             appearance.mode,
             () => Obx(workspace.traces, () {
-              final all = workspace.traces.value;
+              final all = workspace.activeTraces;
               final show = all.any((t) => !t.visible);
               final action = show ? 'Show All Series' : 'Hide All Series';
               return MacosScaffold(

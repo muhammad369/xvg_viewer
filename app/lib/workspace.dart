@@ -4,6 +4,7 @@ import 'dart:isolate';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_state_controller/state_controller.dart';
 
+import 'axis.dart';
 import 'xvg/document.dart';
 import 'xvg/reader.dart';
 
@@ -16,6 +17,7 @@ class Trace {
   final String path;
   final XvgDocument document;
   final int index;
+  late final AxisKey axis = axisKey(document.xLabel, path);
   Color color;
   String? _alias;
   bool visible = true;
@@ -77,21 +79,53 @@ class Workspace extends StateController {
     if (!_closed) notice.value = issues.join('\n');
   }
 
-  final _labels = <ChartLabel, String>{};
+  AxisKey? _selected;
+  final _labels = <AxisKey, Map<ChartLabel, String>>{};
+
+  AxisKey? get selected => _selected ?? traces.value.firstOrNull?.axis;
+
+  Map<AxisKey, Map<String, List<Trace>>> get groups {
+    final result = <AxisKey, Map<String, List<Trace>>>{};
+    for (final trace in traces.value) {
+      final files = result[trace.axis] ??= {};
+      (files[trace.path] ??= []).add(trace);
+    }
+    return result;
+  }
+
+  List<Trace> get activeTraces {
+    final axis = selected;
+    return traces.value.where((trace) => trace.axis == axis).toList();
+  }
+
+  List<Trace> get visibleTraces =>
+      activeTraces.where((trace) => trace.visible).toList();
+
+  void selectGroup(AxisKey axis) {
+    if (axis == selected || !traces.value.any((t) => t.axis == axis)) return;
+    _selected = axis;
+    traces.value = [...traces.value];
+  }
 
   String label(ChartLabel key) {
-    final first = traces.value.first;
-    return _labels[key] ??
-        switch (key) {
-          ChartLabel.caption => first.document.caption ?? first.fileName,
-          ChartLabel.x => first.document.xLabel ?? 'X',
-          ChartLabel.y => first.document.yLabel ?? 'Y',
-        };
+    final custom = _labels[selected]?[key];
+    if (custom != null) return custom;
+    final lines = visibleTraces;
+    if (key == ChartLabel.x) return lines.firstOrNull?.document.xLabel ?? 'X';
+    return lines
+        .map(
+          (t) => key == ChartLabel.caption
+              ? t.document.caption ?? t.fileName
+              : t.document.yLabel ?? 'Y',
+        )
+        .toSet()
+        .join(', ');
   }
 
   void editLabel(ChartLabel key, String text) {
-    if (text.trim().isEmpty) return;
-    _labels[key] = text.trim();
+    final axis = selected;
+    if (axis == null || text.trim().isEmpty) return;
+    (_labels[axis] ??= {})[key] = text.trim();
     traces.value = [...traces.value];
   }
 
@@ -111,14 +145,20 @@ class Workspace extends StateController {
     traces.value = [...traces.value];
   }
 
-  void setAllVisible(bool visible) {
-    for (final trace in traces.value) {
+  void setFileVisible(String path, bool visible) =>
+      _setVisible(traces.value.where((trace) => trace.path == path), visible);
+
+  void setAllVisible(bool visible) => _setVisible(activeTraces, visible);
+
+  void _setVisible(Iterable<Trace> series, bool visible) {
+    for (final trace in series) {
       trace.visible = visible;
     }
     traces.value = [...traces.value];
   }
 
   void clear() {
+    _selected = null;
     _labels.clear();
     traces.value = [];
     notice.value = '';
@@ -128,6 +168,9 @@ class Workspace extends StateController {
   void remove(String path) {
     final remaining = traces.value.where((t) => t.path != path).toList();
     if (remaining.isEmpty) return clear();
+    final axes = remaining.map((t) => t.axis).toSet();
+    _labels.removeWhere((axis, _) => !axes.contains(axis));
+    if (!axes.contains(selected)) _selected = remaining.first.axis;
     traces.value = remaining;
   }
 

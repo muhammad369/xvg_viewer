@@ -11,15 +11,17 @@ class ChartView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ink = MacosTheme.of(context).typography.body.color!;
-    final visible = workspace.traces.value.where((t) => t.visible).toList();
+    final visible = workspace.visibleTraces;
     if (visible.isEmpty) {
       return const Center(child: Text('Select a series to display'));
     }
     Widget label(ChartLabel key, String hint, {bool bold = false}) =>
         EditableLabel(
+          key: ValueKey((workspace.selected, key)),
           text: workspace.label(key),
           hint: hint,
           bold: bold,
+          chartLabel: true,
           onSave: (text) => workspace.editLabel(key, text),
         );
     return Padding(

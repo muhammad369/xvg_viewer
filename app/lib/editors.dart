@@ -9,10 +9,11 @@ class EditableLabel extends StatefulWidget {
     required this.hint,
     required this.onSave,
     this.bold = false,
+    this.chartLabel = false,
   });
   final String text, hint;
   final ValueChanged<String> onSave;
-  final bool bold;
+  final bool bold, chartLabel;
   @override
   State<EditableLabel> createState() => _EditableLabelState();
 }
@@ -78,7 +79,9 @@ class _EditableLabelState extends State<EditableLabel> {
       );
     }
     return MacosTooltip(
-      message: widget.hint,
+      message: widget.chartLabel
+          ? '${widget.text} — ${widget.hint}'
+          : widget.hint,
       child: MouseRegion(
         cursor: SystemMouseCursors.text,
         child: GestureDetector(
@@ -88,7 +91,8 @@ class _EditableLabelState extends State<EditableLabel> {
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: Text(
               widget.text,
-              maxLines: 1,
+              maxLines: widget.chartLabel ? 3 : 1,
+              textAlign: widget.chartLabel ? TextAlign.center : TextAlign.start,
               overflow: TextOverflow.ellipsis,
               style: widget.bold
                   ? const TextStyle(fontWeight: FontWeight.bold)
